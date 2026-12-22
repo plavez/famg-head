@@ -2,14 +2,18 @@
 
 let ctx = null;
 
+// Вызывается по нажатию «Начать» — единственный момент, когда iPhone разрешает включить звук.
+// Каждый раз создаём новый звуковой контекст: после звонка, фона или блокировки экрана
+// iPhone оставляет старый «на паузе» (interrupted), и вне нажатия его уже не разбудить.
 export function unlockAudio() {
   try {
     // Иначе на iPhone с включённым беззвучным режимом звуков не будет.
-    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    if (globalThis.navigator?.audioSession) navigator.audioSession.type = 'playback';
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    if (!ctx) ctx = new AC();
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx) ctx.close().catch(() => {});
+    ctx = new AC();
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
     // Короткий беззвучный звук «будит» звук на iPhone.
     const o = ctx.createOscillator();
     const g = ctx.createGain();

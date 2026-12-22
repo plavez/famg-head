@@ -3,6 +3,9 @@ import { createTiltDetector, median } from './tilt.js';
 import { parseWords, encodeTopic, decodeTopic, extractCode, makeId } from './topics.js';
 import { createStorage } from './storage.js';
 import { unlockAudio, playCorrect, playSkip, playTick, playEnd } from './sound.js';
+import { createHaptics } from './haptics.js';
+
+const haptics = createHaptics();
 
 const $ = (id) => document.getElementById(id);
 const FLASH_MS = 550;
@@ -340,6 +343,7 @@ function answer(ok) {
   round.results.push({ word: round.current, ok });
   round.phase = 'flash';
   ok ? playCorrect() : playSkip();
+  ok ? haptics.correct() : haptics.skip();
   flash(ok ? 'correct' : 'skip', ok ? T('correct') : T('skip'));
   round.timers.push(
     setTimeout(() => {
