@@ -6,22 +6,34 @@
 // Экран к полу — «угадал», к потолку — «пропустить».
 // upSign — знак z, когда экран смотрит в потолок (на iPhone −1).
 // holdMs — наклон должен держаться столько, чтобы рывок головой не считался.
+// Подстройка нейтрали: если телефон спокойно держат в одном положении (±steadyDeg)
+// steadyMs и это не жест, это положение становится новой нейтралью — так исправляется
+// неудачный замер на старте (телефон ещё поднимали ко лбу).
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const G = 9.81;
 const toDeg = (z) => (Math.asin(clamp(z / G, -1, 1)) * 180) / Math.PI;
 
-export function createTiltDetector({ threshold = 30, neutral = 15, cooldownMs = 500, upSign = -1, holdMs = 100 } = {}) {
+export function createTiltDetector({ threshold = 30, neutral = 15, cooldownMs = 500, upSign = -1, holdMs = 100, steadyMs = 600, steadyDeg = 4 } = {}) {
   let armed = true;
   let blockedUntil = -Infinity;
   let baseline = 0;
   let overSince = null;
   let overSign = 0;
+  let steadyRef = null;
+  let steadySince = 0;
 
   return {
     feed(rawZ, t) {
       if (!Number.isFinite(rawZ)) return null;
-      const z = toDeg(rawZ) - baseline;
+      const deg = toDeg(rawZ);
+      if (steadyRef === null || Math.abs(deg - steadyRef) > steadyDeg) {
+        steadyRef = deg;
+        steadySince = t;
+      } else if (t - steadySince >= steadyMs && Math.abs(deg - baseline) < threshold) {
+        baseline = clamp(steadyRef, -30, 30);
+      }
+      const z = deg - baseline;
       if (Math.abs(z) < neutral) {
         armed = true;
         overSince = null;

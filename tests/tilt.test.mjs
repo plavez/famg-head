@@ -90,3 +90,22 @@ test('skip still works from a rest tilted 30° toward the ceiling', () => {
   assert.equal(det.feed(zAt(30), 1000), null);
   assert.equal(det.feed(zAt(65), 1100), 'skip');
 });
+
+test('a wrong start calibration fixes itself when the phone rests steadily', () => {
+  // start measured mid-lift (30° up), real rest at the forehead is 5° up
+  for (const [deg, want] of [[5 + 35, 'skip'], [5 - 35, 'correct']]) {
+    const det = createTiltDetector({ holdMs: 0 });
+    det.setBaseline(zAt(30));
+    det.reset(0);
+    let t = 0;
+    for (; t <= 800; t += 50) assert.equal(det.feed(zAt(5 + Math.sin(t) * 1.5), t), null);
+    assert.equal(det.feed(zAt(deg), t + 50), want, `tilt to ${deg}°`);
+  }
+});
+
+test('holding a tilt between neutral and threshold does not fire a gesture', () => {
+  const det = createTiltDetector({ holdMs: 0 });
+  let out = [];
+  for (let t = 0; t <= 1500; t += 50) out.push(det.feed(zAt(25), t));
+  assert.ok(out.every((r) => r === null));
+});
