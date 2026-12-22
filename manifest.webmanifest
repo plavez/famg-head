@@ -1,7 +1,7 @@
 {
   "name": "FamG Head",
   "short_name": "FamG Head",
-  "description": "Семейная игра Golic: телефон на лоб — остальные подсказывают",
+  "description": "Телефон на лоб — остальные подсказывают",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",
