@@ -10,10 +10,11 @@ test('there are the 16 built-in topics with unique ids', () => {
 });
 
 for (const id of IDS) {
-  test(`topic ${id}: 190-220 unique, non-empty, short words`, () => {
+  test(`topic ${id}: enough unique, non-empty, short words`, () => {
     const t = BUILTIN_TOPICS.find((x) => x.id === id);
+    const [min, max] = id === 'movies' ? [330, 380] : [190, 220];
     assert.ok(t.name && t.emoji);
-    assert.ok(t.words.length >= 190 && t.words.length <= 220, `${id}: ${t.words.length} words`);
+    assert.ok(t.words.length >= min && t.words.length <= max, `${id}: ${t.words.length} words`);
     const lower = t.words.map((w) => w.trim().toLowerCase());
     const dups = lower.filter((w, i) => lower.indexOf(w) !== i);
     assert.deepEqual(dups, [], `${id} duplicates`);
