@@ -418,3 +418,7 @@ document.addEventListener('visibilitychange', () => {
 renderTopics();
 show('topics');
 importFromHash();
+
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
