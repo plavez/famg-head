@@ -60,10 +60,10 @@ test('baseline: rest tilted toward the ceiling counts as neutral', () => {
   assert.equal(det.feed(-10, 2000), 'skip'); // second skip in a row works
 });
 
-test('baseline is clamped to ±5', () => {
+test('baseline is clamped to ±30°', () => {
   const det = createTiltDetector({ holdMs: 0 });
   det.setBaseline(-9);
-  assert.equal(det.feed(1.2, 1000), 'correct'); // relative to -5: +6.2
+  assert.equal(det.feed(1.2, 1000), 'correct'); // baseline -30°; 1.2 ≈ +7° → +37°
 });
 
 import { median } from '../js/tilt.js';
@@ -71,4 +71,22 @@ import { median } from '../js/tilt.js';
 test('median ignores single outliers', () => {
   assert.equal(median([-3, -3.4, 9, -3.2, -3.1]), -3.1);
   assert.equal(median([]), 0);
+});
+
+const zAt = (deg) => -9.81 * Math.sin((deg * Math.PI) / 180); // + deg = screen toward the ceiling (iPhone)
+
+test('up and down need the same head tilt from a rest tilted 20° toward the ceiling', () => {
+  for (const [deg, want] of [[20 + 35, 'skip'], [20 - 35, 'correct']]) {
+    const det = createTiltDetector({ holdMs: 0 });
+    det.setBaseline(zAt(20));
+    assert.equal(det.feed(zAt(20), 1000), null);
+    assert.equal(det.feed(zAt(deg), 1100), want, `tilt to ${deg}°`);
+  }
+});
+
+test('skip still works from a rest tilted 30° toward the ceiling', () => {
+  const det = createTiltDetector({ holdMs: 0 });
+  det.setBaseline(zAt(30));
+  assert.equal(det.feed(zAt(30), 1000), null);
+  assert.equal(det.feed(zAt(65), 1100), 'skip');
 });

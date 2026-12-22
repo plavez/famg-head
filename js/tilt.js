@@ -1,12 +1,17 @@
 // Жест наклона по оси Z гравитации (перпендикуляр к экрану).
-// Нейтраль — положение у лба, замеренное на старте (setBaseline), по умолчанию z = 0.
+// z переводим в угол наклона экрана от вертикали: z = g·sin(угол). Пороги — в градусах,
+// чтобы «вверх» и «вниз» требовали одинаковый наклон (в единицах z «вверх» от лба,
+// который уже смотрит чуть в потолок, упирался в предел 9,8 и почти не срабатывал).
+// Нейтраль — положение у лба, замеренное на старте (setBaseline), по умолчанию 0°.
 // Экран к полу — «угадал», к потолку — «пропустить».
 // upSign — знак z, когда экран смотрит в потолок (на iPhone −1).
 // holdMs — наклон должен держаться столько, чтобы рывок головой не считался.
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const G = 9.81;
+const toDeg = (z) => (Math.asin(clamp(z / G, -1, 1)) * 180) / Math.PI;
 
-export function createTiltDetector({ threshold = 6, neutral = 3, cooldownMs = 500, upSign = -1, holdMs = 100 } = {}) {
+export function createTiltDetector({ threshold = 30, neutral = 15, cooldownMs = 500, upSign = -1, holdMs = 100 } = {}) {
   let armed = true;
   let blockedUntil = -Infinity;
   let baseline = 0;
@@ -16,7 +21,7 @@ export function createTiltDetector({ threshold = 6, neutral = 3, cooldownMs = 50
   return {
     feed(rawZ, t) {
       if (!Number.isFinite(rawZ)) return null;
-      const z = rawZ - baseline;
+      const z = toDeg(rawZ) - baseline;
       if (Math.abs(z) < neutral) {
         armed = true;
         overSince = null;
@@ -43,7 +48,7 @@ export function createTiltDetector({ threshold = 6, neutral = 3, cooldownMs = 50
       blockedUntil = t + cooldownMs;
     },
     setBaseline(z) {
-      baseline = Number.isFinite(z) ? clamp(z, -5, 5) : 0;
+      baseline = Number.isFinite(z) ? clamp(toDeg(z), -30, 30) : 0;
     },
   };
 }
