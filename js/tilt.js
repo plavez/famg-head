@@ -1,26 +1,57 @@
 // Жест наклона по оси Z гравитации (перпендикуляр к экрану).
-// Телефон вертикально у лба: z ≈ 0. Экран к полу — «угадал», к потолку — «пропустить».
+// Нейтраль — положение у лба, замеренное на старте (setBaseline), по умолчанию z = 0.
+// Экран к полу — «угадал», к потолку — «пропустить».
 // upSign — знак z, когда экран смотрит в потолок (на iPhone −1).
+// holdMs — наклон должен держаться столько, чтобы рывок головой не считался.
 
-export function createTiltDetector({ threshold = 6, neutral = 3, cooldownMs = 500, upSign = -1 } = {}) {
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+export function createTiltDetector({ threshold = 6, neutral = 3, cooldownMs = 500, upSign = -1, holdMs = 100 } = {}) {
   let armed = true;
   let blockedUntil = -Infinity;
+  let baseline = 0;
+  let overSince = null;
+  let overSign = 0;
 
   return {
-    feed(z, t) {
-      if (!Number.isFinite(z)) return null;
+    feed(rawZ, t) {
+      if (!Number.isFinite(rawZ)) return null;
+      const z = rawZ - baseline;
       if (Math.abs(z) < neutral) {
         armed = true;
+        overSince = null;
         return null;
       }
-      if (!armed || t < blockedUntil || Math.abs(z) < threshold) return null;
+      if (!armed || t < blockedUntil || Math.abs(z) < threshold) {
+        overSince = null;
+        return null;
+      }
+      const sign = Math.sign(z);
+      if (overSince === null || sign !== overSign) {
+        overSince = t;
+        overSign = sign;
+      }
+      if (t - overSince < holdMs) return null;
       armed = false;
+      overSince = null;
       blockedUntil = t + cooldownMs;
-      return Math.sign(z) === Math.sign(upSign) ? 'skip' : 'correct';
+      return sign === Math.sign(upSign) ? 'skip' : 'correct';
     },
     reset(t) {
       armed = false;
+      overSince = null;
       blockedUntil = t + cooldownMs;
     },
+    setBaseline(z) {
+      baseline = Number.isFinite(z) ? clamp(z, -5, 5) : 0;
+    },
   };
+}
+
+// Медиана — устойчива к отдельным выбросам при замере нейтрали.
+export function median(values) {
+  const v = values.filter(Number.isFinite).sort((a, b) => a - b);
+  if (v.length === 0) return 0;
+  const m = Math.floor(v.length / 2);
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
 }

@@ -1,13 +1,14 @@
 import { BUILTIN_TOPICS } from '../data/topics.js';
 import { createDeck } from './deck.js';
-import { createTiltDetector } from './tilt.js';
-import { parseWords, encodeTopic, decodeTopic, makeId } from './topics.js';
+import { createTiltDetector, median } from './tilt.js';
+import { parseWords, encodeTopic, decodeTopic, extractCode, makeId } from './topics.js';
 import { loadCustom, saveCustom, loadUsed, saveUsed, loadSettings, saveSettings } from './storage.js';
 import { unlockAudio, playCorrect, playSkip, playTick, playEnd } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
 const FLASH_MS = 550;
 const COUNTDOWN = 3;
+const CALIBRATE_MS = 700; // нейтраль у лба меряем в последние 0,7 с отсчёта
 
 let settings = loadSettings();
 let custom = loadCustom();
@@ -19,7 +20,7 @@ let round = null;
 
 function show(name) {
   for (const s of document.querySelectorAll('[data-screen]')) s.hidden = s.dataset.screen !== name;
-  document.body.classList.toggle('in-play', name === 'play' || name === 'ready');
+  document.body.classList.toggle('in-play', name === 'play');
   window.scrollTo(0, 0);
 }
 
@@ -142,7 +143,22 @@ function importFromHash() {
   const m = location.hash.match(/^#t=(.*)$/);
   if (!m) return;
   history.replaceState(null, '', location.pathname + location.search);
-  const topic = decodeTopic(m[1]);
+  addSharedTopic(m[1]);
+  if (navigator.standalone === false && /iP(hone|ad|od)/.test(navigator.userAgent)) {
+    toast('Если игра установлена на экран «Домой» — вставьте ссылку там: «Тема по ссылке»');
+  }
+}
+
+function importFromPrompt() {
+  const input = prompt('Вставьте ссылку на тему:');
+  if (input == null) return;
+  const code = extractCode(input);
+  if (!code) return toast('Не удалось открыть тему');
+  addSharedTopic(code);
+}
+
+function addSharedTopic(code) {
+  const topic = decodeTopic(code);
   if (!topic) return toast('Не удалось открыть тему');
   if (!confirm(`Добавить тему «${topic.name}» (${topic.words.length} слов)?`)) return;
   custom.push({ id: makeId(), name: topic.name, emoji: '✏️', words: topic.words, custom: true });
@@ -218,21 +234,28 @@ function startRound() {
     gotMotion: false,
     motionAllowed: true,
     detector: createTiltDetector({ upSign: settings.flip ? 1 : -1 }),
+    calib: [],
     timers: [],
   };
-
-  permission.then((p) => {
-    if (!round) return;
-    round.motionAllowed = p === 'granted';
-    if (round.motionAllowed) window.addEventListener('devicemotion', onMotion);
-  });
+  const r = round;
 
   $('hint').hidden = true;
   $('score').textContent = '';
   $('timer').textContent = minutes(settings.duration);
   $('timer').classList.remove('low');
+  setWord('');
   show('play');
 
+  // Отсчёт — только после ответа на запрос датчика, чтобы окно iPhone его не закрыло.
+  permission.then((p) => {
+    if (round !== r) return;
+    r.motionAllowed = p === 'granted';
+    if (r.motionAllowed) window.addEventListener('devicemotion', onMotion);
+    countdown();
+  });
+}
+
+function countdown() {
   let n = COUNTDOWN;
   const step = () => {
     if (!round) return;
@@ -251,6 +274,8 @@ function startRound() {
 function beginWords() {
   const now = performance.now();
   round.endAt = now + settings.duration * 1000;
+  const recent = round.calib.filter((s) => s.t >= now - CALIBRATE_MS).map((s) => s.z);
+  if (recent.length >= 3) round.detector.setBaseline(median(recent));
   round.detector.reset(now);
   nextWord();
   round.timers.push(setInterval(tick, 200));
@@ -288,6 +313,12 @@ function onMotion(e) {
   const z = e.accelerationIncludingGravity?.z;
   if (z == null) return;
   round.gotMotion = true;
+  if (round.phase === 'countdown') {
+    const t = performance.now();
+    round.calib.push({ z, t });
+    if (round.calib.length > 120) round.calib.shift();
+    return;
+  }
   if (round.phase !== 'word') return;
   const g = round.detector.feed(z, performance.now());
   if (g) answer(g === 'correct');
@@ -295,6 +326,8 @@ function onMotion(e) {
 
 function onPlayTap(e) {
   if (!round || round.phase !== 'word' || e.target.closest('#quit-btn')) return;
+  // Когда наклоны работают, касания выключены: пальцы, держащие телефон, не должны отвечать.
+  if (round.motionAllowed && round.gotMotion) return;
   answer(e.clientX > window.innerWidth / 2);
 }
 
@@ -408,6 +441,8 @@ $('ed-share').addEventListener('click', shareEditor);
 $('start-btn').addEventListener('click', startRound);
 $('again-btn').addEventListener('click', () => openReady(selected));
 $('quit-btn').addEventListener('click', quitRound);
+$('rotate-quit').addEventListener('click', quitRound);
+$('import-btn').addEventListener('click', importFromPrompt);
 document.querySelector('[data-screen="play"]').addEventListener('pointerdown', onPlayTap);
 window.addEventListener('resize', () => round && fitWord());
 window.addEventListener('hashchange', importFromHash);

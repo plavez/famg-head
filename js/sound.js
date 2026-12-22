@@ -4,6 +4,8 @@ let ctx = null;
 
 export function unlockAudio() {
   try {
+    // Иначе на iPhone с включённым беззвучным режимом звуков не будет.
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     if (!ctx) ctx = new AC();
@@ -22,6 +24,7 @@ export function unlockAudio() {
 
 function tone(freq, start, dur, type = 'sine', vol = 0.25) {
   if (!ctx) return;
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
   const t0 = ctx.currentTime + start;
   const o = ctx.createOscillator();
   const g = ctx.createGain();

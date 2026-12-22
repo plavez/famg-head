@@ -39,6 +39,7 @@
         <input type="checkbox" id="flip">
         <span>Поменять направление наклона</span>
       </label>
+      <button type="button" class="link" id="import-btn">Тема по ссылке</button>
       <button type="button" class="link" id="how-btn">Как играть?</button>
     </footer>
   </section>
@@ -73,10 +74,11 @@
     <div class="ready-body">
       <div class="big-emoji" id="ready-emoji"></div>
       <p class="lead">Поднеси телефон ко лбу экраном к друзьям.</p>
+      <p class="portrait-note">Держите телефон горизонтально. Если экран не поворачивается — отключите «Блокировку ориентации» в Пункте управления.</p>
       <ul class="rules">
         <li><b class="g">Наклон вниз</b> — угадал</li>
         <li><b class="o">Наклон вверх</b> — пропустить</li>
-        <li>Или касанием: <b class="g">справа</b> — угадал, <b class="o">слева</b> — пропустить</li>
+        <li>Если наклоны не работают — касанием: <b class="g">справа</b> — угадал, <b class="o">слева</b> — пропустить</li>
       </ul>
       <button type="button" class="btn primary huge" id="start-btn">Начать · <span id="ready-time"></span></button>
     </div>
@@ -109,6 +111,8 @@
   <div class="rotate" id="rotate">
     <div>📱↻</div>
     <p>Поверните телефон горизонтально</p>
+    <p class="small">Не поворачивается? Отключите «Блокировку ориентации» в Пункте управления (свайп вниз от правого верхнего угла).</p>
+    <button type="button" class="btn" id="rotate-quit">Закончить раунд</button>
   </div>
 
   <!-- Как играть -->
@@ -123,6 +127,8 @@
     </ol>
     <p>Если наклоны срабатывают наоборот — включите «Поменять направление наклона».</p>
     <p>На iPhone: «Поделиться» → «На экран „Домой“» — и игра работает как приложение, даже без интернета.</p>
+    <p>Тему от родных откройте в игре: «Тема по ссылке» → вставьте ссылку.</p>
+    <p>Если экран гаснет во время раунда — выключите режим энергосбережения или поставьте «Автоблокировку» на 5 минут.</p>
     <form method="dialog"><button class="btn primary">Понятно</button></form>
   </dialog>
 

@@ -7,24 +7,24 @@ function run(det, samples, t0 = 1000, step = 50) {
 }
 
 test('small wobble near the forehead never triggers', () => {
-  const det = createTiltDetector();
+  const det = createTiltDetector({ holdMs: 0 });
   const out = run(det, [0, 2.5, -2.5, 1, -2, 2.4, -1.9, 0]);
   assert.ok(out.every((r) => r === null));
 });
 
 test('screen to the floor (z opposite to upSign) counts once as correct', () => {
-  const det = createTiltDetector();
+  const det = createTiltDetector({ holdMs: 0 });
   const out = run(det, [0, 7, 7, 7, 7]);
   assert.deepEqual(out, [null, 'correct', null, null, null]);
 });
 
 test('screen to the ceiling is skip; upSign 1 flips it to correct', () => {
-  assert.equal(createTiltDetector().feed(-7, 1000), 'skip');
-  assert.equal(createTiltDetector({ upSign: 1 }).feed(-7, 1000), 'correct');
+  assert.equal(createTiltDetector({ holdMs: 0 }).feed(-7, 1000), 'skip');
+  assert.equal(createTiltDetector({ upSign: 1, holdMs: 0 }).feed(-7, 1000), 'correct');
 });
 
 test('next gesture needs a return to neutral and the cooldown', () => {
-  const det = createTiltDetector();
+  const det = createTiltDetector({ holdMs: 0 });
   assert.equal(det.feed(7, 1000), 'correct');
   assert.equal(det.feed(-7, 1100), null);   // no neutral in between
   assert.equal(det.feed(0, 1200), null);    // back to neutral, cooldown not over
@@ -34,9 +34,41 @@ test('next gesture needs a return to neutral and the cooldown', () => {
 });
 
 test('reset blocks gestures for the cooldown', () => {
-  const det = createTiltDetector();
+  const det = createTiltDetector({ holdMs: 0 });
   det.reset(1000);
   assert.equal(det.feed(7, 1200), null);
   assert.equal(det.feed(0, 1300), null);
   assert.equal(det.feed(7, 1600), 'correct');
+});
+
+test('a single jerk sample does not fire; a tilt held for holdMs does', () => {
+  const det = createTiltDetector({ holdMs: 100 });
+  assert.equal(det.feed(8, 1000), null);
+  assert.equal(det.feed(0, 1030), null);   // jerk over
+  assert.equal(det.feed(7, 1060), null);
+  assert.equal(det.feed(7, 1120), null);
+  assert.equal(det.feed(7, 1170), 'correct'); // held 110 ms
+});
+
+test('baseline: rest tilted toward the ceiling counts as neutral', () => {
+  const det = createTiltDetector({ holdMs: 0 });
+  det.setBaseline(-3.5); // forehead slopes back: screen 20° up (upSign -1)
+  const out = [-3.5, -5, -2, -4.5, -3].map((z, i) => det.feed(z, 1000 + i * 50));
+  assert.ok(out.every((r) => r === null), 'wobble around rest');
+  assert.equal(det.feed(-10, 1300), 'skip');
+  assert.equal(det.feed(-3.5, 1900), null);  // back to rest re-arms
+  assert.equal(det.feed(-10, 2000), 'skip'); // second skip in a row works
+});
+
+test('baseline is clamped to ±5', () => {
+  const det = createTiltDetector({ holdMs: 0 });
+  det.setBaseline(-9);
+  assert.equal(det.feed(1.2, 1000), 'correct'); // relative to -5: +6.2
+});
+
+import { median } from '../js/tilt.js';
+
+test('median ignores single outliers', () => {
+  assert.equal(median([-3, -3.4, 9, -3.2, -3.1]), -3.1);
+  assert.equal(median([]), 0);
 });

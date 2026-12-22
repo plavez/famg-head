@@ -139,6 +139,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .result-list li.skip { background: rgba(255,255,255,.08); color: #a99bd6; text-decoration: line-through; }
 [data-screen="result"] .actions { justify-content: center; margin-top: auto; }
 
+.portrait-note { display: none; color: var(--orange); margin: 0; max-width: 520px; }
+@media (orientation: portrait) { .portrait-note { display: block; } }
+.rotate .small { font-size: 15px; color: var(--muted); max-width: 420px; }
+
 /* Поверните телефон — только во время игры в портрете */
 .rotate { display: none; }
 @media (orientation: portrait) {

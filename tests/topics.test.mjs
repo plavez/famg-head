@@ -26,3 +26,14 @@ test('decodeTopic returns null for broken input', () => {
 test('makeId gives different ids', () => {
   assert.notEqual(makeId(), makeId());
 });
+
+import { extractCode } from '../js/topics.js';
+
+test('extractCode takes the code from a full link, a #t= part or a bare code', () => {
+  assert.equal(extractCode('https://plavez.github.io/famg-head/#t=eyJu'), 'eyJu');
+  assert.equal(extractCode('  Смотри тему: https://x.io/a/#t=ab_c-9 круто'), 'ab_c-9');
+  assert.equal(extractCode('#t=abc'), 'abc');
+  assert.equal(extractCode('abc123'), 'abc123');
+  assert.equal(extractCode('просто текст'), null);
+  assert.equal(extractCode(''), null);
+});

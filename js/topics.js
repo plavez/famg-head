@@ -47,3 +47,11 @@ export function decodeTopic(code) {
 export function makeId() {
   return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
+
+// Достаёт код темы из вставленной ссылки, части «#t=…» или голого кода.
+export function extractCode(input) {
+  const s = String(input ?? '').trim();
+  const m = s.match(/#t=([A-Za-z0-9_-]+)/);
+  if (m) return m[1];
+  return /^[A-Za-z0-9_-]+$/.test(s) ? s : null;
+}
