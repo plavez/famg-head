@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#1b1035">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FamG Head">
+  <title>FamG Head</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-180.png">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+
+  <!-- Темы -->
+  <section class="screen" data-screen="topics">
+    <header class="top">
+      <h1>FamG <span>Head</span></h1>
+      <p class="sub">Семейная игра Golic: телефон на лоб — остальные подсказывают</p>
+    </header>
+
+    <div class="settings">
+      <div class="seg" role="radiogroup" aria-label="Время раунда">
+        <span class="seg-label">Время:</span>
+        <button type="button" data-duration="60">1 мин</button>
+        <button type="button" data-duration="120">2 мин</button>
+        <button type="button" data-duration="180">3 мин</button>
+      </div>
+    </div>
+
+    <div class="grid" id="topic-grid"></div>
+
+    <footer class="foot">
+      <label class="switch">
+        <input type="checkbox" id="flip">
+        <span>Поменять направление наклона</span>
+      </label>
+      <button type="button" class="link" id="how-btn">Как играть?</button>
+    </footer>
+  </section>
+
+  <!-- Редактор своей темы -->
+  <section class="screen" data-screen="editor" hidden>
+    <header class="bar">
+      <button type="button" class="back" data-go="topics">‹ Назад</button>
+      <h2 id="editor-title">Своя тема</h2>
+    </header>
+    <label class="field">
+      <span>Название</span>
+      <input id="ed-name" maxlength="40" placeholder="Например: Наша семья" autocomplete="off">
+    </label>
+    <label class="field grow">
+      <span>Слова — каждое с новой строки или через запятую <b id="ed-count">0</b></span>
+      <textarea id="ed-words" placeholder="Бабушка&#10;Дача&#10;Шашлык у дяди Миши"></textarea>
+    </label>
+    <div class="actions">
+      <button type="button" class="btn primary" id="ed-save">Сохранить</button>
+      <button type="button" class="btn" id="ed-share">Поделиться</button>
+      <button type="button" class="btn danger" id="ed-delete">Удалить</button>
+    </div>
+  </section>
+
+  <!-- Подготовка -->
+  <section class="screen" data-screen="ready" hidden>
+    <header class="bar">
+      <button type="button" class="back" data-go="topics">‹ Темы</button>
+      <h2 id="ready-topic"></h2>
+    </header>
+    <div class="ready-body">
+      <div class="big-emoji" id="ready-emoji"></div>
+      <p class="lead">Поднеси телефон ко лбу экраном к друзьям.</p>
+      <ul class="rules">
+        <li><b class="g">Наклон вниз</b> — угадал</li>
+        <li><b class="o">Наклон вверх</b> — пропустить</li>
+        <li>Или касанием: <b class="g">справа</b> — угадал, <b class="o">слева</b> — пропустить</li>
+      </ul>
+      <button type="button" class="btn primary huge" id="start-btn">Начать · <span id="ready-time"></span></button>
+    </div>
+  </section>
+
+  <!-- Игра -->
+  <section class="screen play" data-screen="play" hidden>
+    <button type="button" class="quit" id="quit-btn" aria-label="Закончить раунд">✕</button>
+    <div class="timer" id="timer"></div>
+    <div class="score" id="score"></div>
+    <div class="word-box"><div class="word" id="word"></div></div>
+    <div class="hint" id="hint" hidden>Наклоны недоступны — нажимайте: справа угадал, слева пропустить</div>
+    <div class="flash" id="flash"></div>
+  </section>
+
+  <!-- Итог -->
+  <section class="screen" data-screen="result" hidden>
+    <div class="result-head">
+      <div class="result-num" id="res-num">0</div>
+      <div class="result-label" id="res-label">угадано</div>
+    </div>
+    <ul class="result-list" id="res-list"></ul>
+    <div class="actions">
+      <button type="button" class="btn primary" id="again-btn">Ещё раунд</button>
+      <button type="button" class="btn" data-go="topics">К темам</button>
+    </div>
+  </section>
+
+  <!-- Поверните телефон -->
+  <div class="rotate" id="rotate">
+    <div>📱↻</div>
+    <p>Поверните телефон горизонтально</p>
+  </div>
+
+  <!-- Как играть -->
+  <dialog id="how">
+    <h3>Как играть</h3>
+    <ol>
+      <li>Выберите тему и время.</li>
+      <li>Отгадывающий нажимает «Начать» и прикладывает телефон ко лбу экраном к остальным.</li>
+      <li>Остальные объясняют слово, не называя его.</li>
+      <li>Угадал — наклон вниз. Не знаешь — наклон вверх.</li>
+      <li>Время вышло — телефон переходит следующему.</li>
+    </ol>
+    <p>Если наклоны срабатывают наоборот — включите «Поменять направление наклона».</p>
+    <p>На iPhone: «Поделиться» → «На экран „Домой“» — и игра работает как приложение, даже без интернета.</p>
+    <form method="dialog"><button class="btn primary">Понятно</button></form>
+  </dialog>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

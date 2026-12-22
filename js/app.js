@@ -1,0 +1,420 @@
+import { BUILTIN_TOPICS } from '../data/topics.js';
+import { createDeck } from './deck.js';
+import { createTiltDetector } from './tilt.js';
+import { parseWords, encodeTopic, decodeTopic, makeId } from './topics.js';
+import { loadCustom, saveCustom, loadUsed, saveUsed, loadSettings, saveSettings } from './storage.js';
+import { unlockAudio, playCorrect, playSkip, playTick, playEnd } from './sound.js';
+
+const $ = (id) => document.getElementById(id);
+const FLASH_MS = 550;
+const COUNTDOWN = 3;
+
+let settings = loadSettings();
+let custom = loadCustom();
+let editingId = null;
+let selected = null; // выбранная тема
+let round = null;
+
+// ---------- Экраны ----------
+
+function show(name) {
+  for (const s of document.querySelectorAll('[data-screen]')) s.hidden = s.dataset.screen !== name;
+  document.body.classList.toggle('in-play', name === 'play' || name === 'ready');
+  window.scrollTo(0, 0);
+}
+
+let toastTimer;
+function toast(text) {
+  const el = $('toast');
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (el.hidden = true), 2600);
+}
+
+const allTopics = () => [...BUILTIN_TOPICS, ...custom];
+const minutes = (sec) => `${sec / 60} мин`;
+
+// ---------- Темы ----------
+
+function renderTopics() {
+  const grid = $('topic-grid');
+  grid.replaceChildren();
+  for (const t of allTopics()) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'card' + (t.custom ? ' custom' : '');
+    card.innerHTML = '<span class="em"></span><span class="nm"></span><span class="ct"></span>';
+    card.querySelector('.em').textContent = t.emoji || '✏️';
+    card.querySelector('.nm').textContent = t.name;
+    card.querySelector('.ct').textContent = `${t.words.length} слов`;
+    card.addEventListener('click', () => openReady(t));
+    if (t.custom) {
+      const edit = document.createElement('span');
+      edit.className = 'edit';
+      edit.textContent = '✎';
+      edit.setAttribute('role', 'button');
+      edit.setAttribute('aria-label', 'Изменить тему');
+      edit.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openEditor(t);
+      });
+      card.append(edit);
+    }
+    grid.append(card);
+  }
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'card add';
+  add.innerHTML = '<span class="em">＋</span><span class="nm">Своя тема</span>';
+  add.addEventListener('click', () => openEditor(null));
+  grid.append(add);
+
+  for (const b of document.querySelectorAll('[data-duration]')) {
+    b.classList.toggle('on', Number(b.dataset.duration) === settings.duration);
+  }
+  $('flip').checked = !!settings.flip;
+}
+
+// ---------- Редактор ----------
+
+function openEditor(topic) {
+  editingId = topic ? topic.id : null;
+  $('editor-title').textContent = topic ? 'Изменить тему' : 'Своя тема';
+  $('ed-name').value = topic ? topic.name : '';
+  $('ed-words').value = topic ? topic.words.join('\n') : '';
+  $('ed-delete').hidden = !topic;
+  updateCount();
+  show('editor');
+}
+
+function updateCount() {
+  $('ed-count').textContent = `(${parseWords($('ed-words').value).length})`;
+}
+
+function editorTopic() {
+  return { name: $('ed-name').value.trim().slice(0, 40), words: parseWords($('ed-words').value) };
+}
+
+function saveEditor() {
+  const { name, words } = editorTopic();
+  if (!name) return toast('Введите название темы');
+  if (words.length === 0) return toast('Добавьте хотя бы одно слово');
+  if (editingId) {
+    custom = custom.map((t) => (t.id === editingId ? { ...t, name, words } : t));
+  } else {
+    custom.push({ id: makeId(), name, emoji: '✏️', words, custom: true });
+  }
+  saveCustom(custom);
+  renderTopics();
+  show('topics');
+  toast(`Тема «${name}» сохранена`);
+}
+
+function deleteEditor() {
+  const t = custom.find((x) => x.id === editingId);
+  if (!t || !confirm(`Удалить тему «${t.name}»?`)) return;
+  custom = custom.filter((x) => x.id !== editingId);
+  saveCustom(custom);
+  saveUsed(editingId, []);
+  renderTopics();
+  show('topics');
+}
+
+async function shareEditor() {
+  const topic = editorTopic();
+  if (!topic.name || topic.words.length === 0) return toast('Сначала введите название и слова');
+  const url = `${location.origin}${location.pathname}#t=${encodeTopic(topic)}`;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: `FamG Head: ${topic.name}`, text: `Тема для FamG Head: «${topic.name}»`, url });
+      return;
+    }
+    await navigator.clipboard.writeText(url);
+    toast('Ссылка скопирована');
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    prompt('Скопируйте ссылку:', url);
+  }
+}
+
+function importFromHash() {
+  const m = location.hash.match(/^#t=(.*)$/);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  const topic = decodeTopic(m[1]);
+  if (!topic) return toast('Не удалось открыть тему');
+  if (!confirm(`Добавить тему «${topic.name}» (${topic.words.length} слов)?`)) return;
+  custom.push({ id: makeId(), name: topic.name, emoji: '✏️', words: topic.words, custom: true });
+  saveCustom(custom);
+  renderTopics();
+  show('topics');
+  toast(`Тема «${topic.name}» добавлена`);
+}
+
+// ---------- Подготовка ----------
+
+function openReady(topic) {
+  selected = topic;
+  $('ready-topic').textContent = topic.name;
+  $('ready-emoji').textContent = topic.emoji || '✏️';
+  $('ready-time').textContent = minutes(settings.duration);
+  show('ready');
+}
+
+// ---------- Раунд ----------
+
+let wakeLock = null;
+async function lockScreen() {
+  try {
+    if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+  } catch {
+    wakeLock = null;
+  }
+}
+function unlockScreen() {
+  try { wakeLock?.release(); } catch { /* ничего */ }
+  wakeLock = null;
+}
+
+function fitWord() {
+  const el = $('word');
+  const box = el.parentElement;
+  let size = Math.min(window.innerWidth * 0.16, window.innerHeight * 0.34);
+  el.style.fontSize = size + 'px';
+  const maxH = box.clientHeight * 0.8;
+  while (size > 18 && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > maxH)) {
+    size *= 0.92;
+    el.style.fontSize = size + 'px';
+  }
+}
+
+function setWord(text, isCount = false) {
+  const el = $('word');
+  el.textContent = text;
+  el.classList.toggle('count', isCount);
+  fitWord();
+}
+
+function startRound() {
+  // Разрешение на датчик — строго внутри нажатия, до любых await.
+  let permission = Promise.resolve('granted');
+  if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+    permission = DeviceMotionEvent.requestPermission().catch(() => 'denied');
+  }
+  unlockAudio();
+  lockScreen();
+
+  const topic = selected;
+  const deck = createDeck(topic.words, loadUsed(topic.id));
+  round = {
+    topic,
+    deck,
+    results: [],
+    current: null,
+    phase: 'countdown',
+    endAt: 0,
+    lastTickSec: null,
+    gotMotion: false,
+    motionAllowed: true,
+    detector: createTiltDetector({ upSign: settings.flip ? 1 : -1 }),
+    timers: [],
+  };
+
+  permission.then((p) => {
+    if (!round) return;
+    round.motionAllowed = p === 'granted';
+    if (round.motionAllowed) window.addEventListener('devicemotion', onMotion);
+  });
+
+  $('hint').hidden = true;
+  $('score').textContent = '';
+  $('timer').textContent = minutes(settings.duration);
+  $('timer').classList.remove('low');
+  show('play');
+
+  let n = COUNTDOWN;
+  const step = () => {
+    if (!round) return;
+    if (n > 0) {
+      setWord(String(n), true);
+      playTick();
+      n -= 1;
+      round.timers.push(setTimeout(step, 1000));
+    } else {
+      beginWords();
+    }
+  };
+  step();
+}
+
+function beginWords() {
+  const now = performance.now();
+  round.endAt = now + settings.duration * 1000;
+  round.detector.reset(now);
+  nextWord();
+  round.timers.push(setInterval(tick, 200));
+  round.timers.push(
+    setTimeout(() => {
+      if (round && (!round.motionAllowed || !round.gotMotion)) $('hint').hidden = false;
+    }, 2000),
+  );
+  tick();
+}
+
+function nextWord() {
+  round.current = round.deck.next();
+  saveUsed(round.topic.id, round.deck.used());
+  round.phase = 'word';
+  setWord(round.current);
+  $('score').textContent = `✅ ${round.results.filter((r) => r.ok).length}`;
+}
+
+function tick() {
+  if (!round) return;
+  const left = Math.max(0, round.endAt - performance.now());
+  const sec = Math.ceil(left / 1000);
+  $('timer').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  $('timer').classList.toggle('low', sec <= 10);
+  if (sec <= 5 && sec > 0 && sec !== round.lastTickSec && round.phase === 'word') {
+    round.lastTickSec = sec;
+    playTick();
+  }
+  if (left <= 0 && round.phase === 'word') finishRound();
+}
+
+function onMotion(e) {
+  if (!round) return;
+  const z = e.accelerationIncludingGravity?.z;
+  if (z == null) return;
+  round.gotMotion = true;
+  if (round.phase !== 'word') return;
+  const g = round.detector.feed(z, performance.now());
+  if (g) answer(g === 'correct');
+}
+
+function onPlayTap(e) {
+  if (!round || round.phase !== 'word' || e.target.closest('#quit-btn')) return;
+  answer(e.clientX > window.innerWidth / 2);
+}
+
+function answer(ok) {
+  round.results.push({ word: round.current, ok });
+  round.phase = 'flash';
+  ok ? playCorrect() : playSkip();
+  flash(ok ? 'correct' : 'skip', ok ? 'Угадал!' : 'Пропуск');
+  round.timers.push(
+    setTimeout(() => {
+      if (!round) return;
+      if (performance.now() >= round.endAt) finishRound();
+      else nextWord();
+    }, FLASH_MS),
+  );
+}
+
+function flash(kind, text) {
+  const el = $('flash');
+  el.className = `flash ${kind} show`;
+  el.textContent = text;
+  clearTimeout(flash.t);
+  flash.t = setTimeout(() => el.classList.remove('show'), kind === 'end' ? 1100 : FLASH_MS - 80);
+}
+
+function stopRound() {
+  window.removeEventListener('devicemotion', onMotion);
+  for (const t of round.timers) {
+    clearTimeout(t);
+    clearInterval(t);
+  }
+  unlockScreen();
+}
+
+function finishRound() {
+  if (!round || round.phase === 'over') return;
+  if (round.phase === 'word' && round.current) round.results.push({ word: round.current, ok: false });
+  round.phase = 'over';
+  stopRound();
+  playEnd();
+  flash('end', 'Время!');
+  const done = round;
+  round = null;
+  setTimeout(() => showResult(done), 1100);
+}
+
+function quitRound() {
+  if (!round) return;
+  if (!confirm('Закончить раунд?')) return;
+  if (round.phase === 'countdown') {
+    stopRound();
+    round = null;
+    show('ready');
+    return;
+  }
+  finishRound();
+}
+
+function showResult(r) {
+  const ok = r.results.filter((x) => x.ok).length;
+  $('res-num').textContent = ok;
+  $('res-label').textContent = `${plural(ok, 'слово угадано', 'слова угадано', 'слов угадано')} · ${r.topic.name}`;
+  const list = $('res-list');
+  list.replaceChildren();
+  for (const x of r.results) {
+    const li = document.createElement('li');
+    li.className = x.ok ? 'ok' : 'skip';
+    li.textContent = x.word;
+    list.append(li);
+  }
+  show('result');
+}
+
+function plural(n, one, few, many) {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
+}
+
+// ---------- События ----------
+
+document.addEventListener('click', (e) => {
+  const go = e.target.closest('[data-go]');
+  if (go) {
+    if (go.dataset.go === 'topics') renderTopics();
+    show(go.dataset.go);
+  }
+  const d = e.target.closest('[data-duration]');
+  if (d) {
+    settings = { ...settings, duration: Number(d.dataset.duration) };
+    saveSettings(settings);
+    renderTopics();
+  }
+});
+
+$('flip').addEventListener('change', (e) => {
+  settings = { ...settings, flip: e.target.checked };
+  saveSettings(settings);
+});
+$('how-btn').addEventListener('click', () => {
+  const dlg = $('how');
+  if (typeof dlg.showModal === 'function') dlg.showModal();
+  else dlg.setAttribute('open', '');
+});
+$('ed-words').addEventListener('input', updateCount);
+$('ed-save').addEventListener('click', saveEditor);
+$('ed-delete').addEventListener('click', deleteEditor);
+$('ed-share').addEventListener('click', shareEditor);
+$('start-btn').addEventListener('click', startRound);
+$('again-btn').addEventListener('click', () => openReady(selected));
+$('quit-btn').addEventListener('click', quitRound);
+document.querySelector('[data-screen="play"]').addEventListener('pointerdown', onPlayTap);
+window.addEventListener('resize', () => round && fitWord());
+window.addEventListener('hashchange', importFromHash);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && round) lockScreen();
+});
+
+renderTopics();
+show('topics');
+importFromHash();
