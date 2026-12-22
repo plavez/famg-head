@@ -13,6 +13,7 @@ const $ = (id) => document.getElementById(id);
 const FLASH_MS = 550;
 const COUNTDOWN = 3;
 const CALIBRATE_MS = 700; // нейтраль у лба меряем в последние 0,7 с отсчёта
+const LAST_WORD_MS = 10000; // время досказать последнее слово
 
 // Издание: всё, чем отличаются игры (тексты, темы, ключи хранилища).
 let E = null;
@@ -239,7 +240,6 @@ function startRound() {
     endAt: 0,
     lastTickSec: null,
     gotMotion: false,
-    motionAllowed: true,
     detector: createTiltDetector({ upSign: settings.flip ? 1 : -1 }),
     calib: [],
     timers: [],
@@ -256,8 +256,15 @@ function startRound() {
   // Отсчёт — только после ответа на запрос датчика, чтобы окно iPhone его не закрыло.
   permission.then((p) => {
     if (round !== r) return;
-    r.motionAllowed = p === 'granted';
-    if (r.motionAllowed) window.addEventListener('devicemotion', onMotion);
+    if (p !== 'granted') {
+      // Без датчика играть нельзя: касаниями ответы не принимаются.
+      stopRound();
+      round = null;
+      show('ready');
+      alert(T('noMotion'));
+      return;
+    }
+    window.addEventListener('devicemotion', onMotion);
     countdown();
   });
 }
@@ -288,7 +295,10 @@ function beginWords() {
   round.timers.push(setInterval(tick, 200));
   round.timers.push(
     setTimeout(() => {
-      if (round && (!round.motionAllowed || !round.gotMotion)) $('hint').hidden = false;
+      if (round && !round.gotMotion) {
+        $('hint').textContent = T('noMotion');
+        $('hint').hidden = false;
+      }
     }, 2000),
   );
   tick();
@@ -303,7 +313,7 @@ function nextWord() {
 }
 
 function tick() {
-  if (!round) return;
+  if (!round || round.last) return;
   const left = Math.max(0, round.endAt - performance.now());
   const sec = Math.ceil(left / 1000);
   $('timer').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
@@ -312,7 +322,17 @@ function tick() {
     round.lastTickSec = sec;
     playTick();
   }
-  if (left <= 0 && round.phase === 'word') finishRound();
+  if (left <= 0 && round.phase === 'word') startLastWord();
+}
+
+// Время вышло, но текущее слово ещё можно досказать — до LAST_WORD_MS.
+function startLastWord() {
+  round.last = true;
+  playEnd();
+  flash('end', T('timeUp'));
+  $('timer').textContent = T('lastWord');
+  $('timer').classList.add('low');
+  round.timers.push(setTimeout(() => finishRound(), LAST_WORD_MS));
 }
 
 function onMotion(e) {
@@ -331,13 +351,6 @@ function onMotion(e) {
   if (g) answer(g === 'correct');
 }
 
-function onPlayTap(e) {
-  if (!round || round.phase !== 'word' || e.target.closest('#quit-btn')) return;
-  // Когда наклоны работают, касания выключены: пальцы, держащие телефон, не должны отвечать.
-  if (round.motionAllowed && round.gotMotion) return;
-  answer(e.clientX > window.innerWidth / 2);
-}
-
 function answer(ok) {
   round.results.push({ word: round.current, ok });
   round.phase = 'flash';
@@ -347,8 +360,9 @@ function answer(ok) {
   round.timers.push(
     setTimeout(() => {
       if (!round) return;
-      if (performance.now() >= round.endAt) finishRound();
-      else nextWord();
+      if (round.last) return finishRound(true);
+      nextWord();
+      if (performance.now() >= round.endAt) startLastWord();
     }, FLASH_MS),
   );
 }
@@ -370,16 +384,18 @@ function stopRound() {
   unlockScreen();
 }
 
-function finishRound() {
+function finishRound(quiet = false) {
   if (!round || round.phase === 'over') return;
   if (round.phase === 'word' && round.current) round.results.push({ word: round.current, ok: false });
   round.phase = 'over';
   stopRound();
-  playEnd();
-  flash('end', T('timeUp'));
+  if (!quiet) {
+    playEnd();
+    flash('end', T('timeUp'));
+  }
   const done = round;
   round = null;
-  setTimeout(() => showResult(done), 1100);
+  setTimeout(() => showResult(done), quiet ? FLASH_MS : 1100);
 }
 
 function quitRound() {
@@ -450,7 +466,6 @@ export function startGame(edition) {
   $('quit-btn').addEventListener('click', quitRound);
   $('rotate-quit').addEventListener('click', quitRound);
   $('import-btn').addEventListener('click', importFromPrompt);
-  document.querySelector('[data-screen="play"]').addEventListener('pointerdown', onPlayTap);
   window.addEventListener('resize', () => round && fitWord());
   window.addEventListener('hashchange', importFromHash);
   document.addEventListener('visibilitychange', () => {

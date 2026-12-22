@@ -27,6 +27,8 @@ export default {
     correct: 'Richtig!',
     skip: 'Weiter',
     timeUp: 'Zeit!',
+    lastWord: 'Letztes Wort!',
+    noMotion: 'Kein Zugriff aufs Kippen. Spiel schließen, neu öffnen und „Erlauben“ tippen.',
     confirmQuit: 'Runde beenden?',
   },
   countLabel: (n) => (n === 1 ? 'Begriff erraten' : 'Begriffe erraten'),

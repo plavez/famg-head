@@ -65,3 +65,10 @@ test('nothing Russian or FamG in the Ratlos folder', () => {
     assert.ok(!/famg/i.test(text), `${f} mentions FamG`);
   }
 });
+
+test('both editions have last-word and no-motion texts', () => {
+  assert.equal(ru.t.lastWord, 'Последнее слово!');
+  assert.equal(de.t.lastWord, 'Letztes Wort!');
+  assert.match(ru.t.noMotion, /Разрешить/);
+  assert.match(de.t.noMotion, /Erlauben/);
+});
