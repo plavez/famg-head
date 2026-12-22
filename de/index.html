@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#062a30">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ratlos">
+  <title>Ratlos</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-180.png">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="./theme.css">
+</head>
+<body>
+
+  <!-- Themen -->
+  <section class="screen" data-screen="topics">
+    <header class="top">
+      <h1>Rat<span>los</span></h1>
+      <p class="sub">Handy an die Stirn — die anderen erklären</p>
+    </header>
+
+    <div class="settings">
+      <div class="seg" role="radiogroup" aria-label="Rundenzeit">
+        <span class="seg-label">Zeit:</span>
+        <button type="button" data-duration="60">1 Min</button>
+        <button type="button" data-duration="120">2 Min</button>
+        <button type="button" data-duration="180">3 Min</button>
+      </div>
+    </div>
+
+    <div class="grid" id="topic-grid"></div>
+
+    <footer class="foot">
+      <label class="switch">
+        <input type="checkbox" id="flip">
+        <span>Neigung umdrehen</span>
+      </label>
+      <button type="button" class="link" id="import-btn">Thema per Link</button>
+      <button type="button" class="link" id="how-btn">Wie spielt man?</button>
+    </footer>
+  </section>
+
+  <!-- Eigenes Thema -->
+  <section class="screen" data-screen="editor" hidden>
+    <header class="bar">
+      <button type="button" class="back" data-go="topics">‹ Zurück</button>
+      <h2 id="editor-title">Eigenes Thema</h2>
+    </header>
+    <label class="field">
+      <span>Name</span>
+      <input id="ed-name" maxlength="40" placeholder="z. B. Unsere Clique" autocomplete="off">
+    </label>
+    <label class="field grow">
+      <span>Begriffe — einer pro Zeile oder mit Komma getrennt <b id="ed-count">0</b></span>
+      <textarea id="ed-words" placeholder="Lieblingsdöner&#10;Klassenfahrt&#10;Der Lehrer mit der Tasse"></textarea>
+    </label>
+    <div class="actions">
+      <button type="button" class="btn primary" id="ed-save">Speichern</button>
+      <button type="button" class="btn" id="ed-share">Teilen</button>
+      <button type="button" class="btn danger" id="ed-delete">Löschen</button>
+    </div>
+  </section>
+
+  <!-- Vorbereitung -->
+  <section class="screen" data-screen="ready" hidden>
+    <header class="bar">
+      <button type="button" class="back" data-go="topics">‹ Themen</button>
+      <h2 id="ready-topic"></h2>
+    </header>
+    <div class="ready-body">
+      <div class="big-emoji" id="ready-emoji"></div>
+      <p class="lead">Halt das Handy an die Stirn, Display zu den anderen.</p>
+      <p class="portrait-note">Handy quer halten. Dreht sich der Bildschirm nicht? Dann die Ausrichtungssperre im Kontrollzentrum ausschalten.</p>
+      <ul class="rules">
+        <li><b class="g">Nach unten kippen</b> — richtig</li>
+        <li><b class="o">Nach oben kippen</b> — weiter</li>
+        <li>Klappt das Kippen nicht — tippen: <b class="g">rechts</b> richtig, <b class="o">links</b> weiter</li>
+      </ul>
+      <button type="button" class="btn primary huge" id="start-btn">Los · <span id="ready-time"></span></button>
+    </div>
+  </section>
+
+  <!-- Spiel -->
+  <section class="screen play" data-screen="play" hidden>
+    <button type="button" class="quit" id="quit-btn" aria-label="Runde beenden">✕</button>
+    <div class="timer" id="timer"></div>
+    <div class="score" id="score"></div>
+    <div class="word-box"><div class="word" id="word"></div></div>
+    <div class="hint" id="hint" hidden>Kippen geht nicht — tippen: rechts richtig, links weiter</div>
+    <div class="flash" id="flash"></div>
+  </section>
+
+  <!-- Ergebnis -->
+  <section class="screen" data-screen="result" hidden>
+    <div class="result-head">
+      <div class="result-num" id="res-num">0</div>
+      <div class="result-label" id="res-label">erraten</div>
+    </div>
+    <ul class="result-list" id="res-list"></ul>
+    <div class="actions">
+      <button type="button" class="btn primary" id="again-btn">Noch eine Runde</button>
+      <button type="button" class="btn" data-go="topics">Zu den Themen</button>
+    </div>
+  </section>
+
+  <!-- Handy drehen -->
+  <div class="rotate" id="rotate">
+    <div>📱↻</div>
+    <p>Handy quer halten</p>
+    <p class="small">Dreht sich nicht? Ausrichtungssperre im Kontrollzentrum ausschalten (von oben rechts nach unten wischen).</p>
+    <button type="button" class="btn" id="rotate-quit">Runde beenden</button>
+  </div>
+
+  <!-- Wie spielt man -->
+  <dialog id="how">
+    <h3>Wie spielt man?</h3>
+    <ol>
+      <li>Thema und Zeit wählen.</li>
+      <li>Wer rät, tippt auf „Los“ und hält das Handy an die Stirn, Display zu den anderen.</li>
+      <li>Die anderen erklären den Begriff, ohne ihn zu sagen.</li>
+      <li>Erraten — nach unten kippen. Keine Ahnung — nach oben kippen.</li>
+      <li>Zeit um — das Handy geht an die nächste Person.</li>
+    </ol>
+    <p>Kippen funktioniert falsch herum? „Neigung umdrehen“ einschalten.</p>
+    <p>Auf dem iPhone: „Teilen“ → „Zum Home-Bildschirm“ — dann läuft Ratlos wie eine App, auch offline.</p>
+    <p>Thema von Freunden: in Ratlos „Thema per Link“ → Link einfügen.</p>
+    <p>Bildschirm geht aus? Stromsparmodus aus oder „Automatische Sperre“ auf 5 Minuten stellen.</p>
+    <form method="dialog"><button class="btn primary">Alles klar</button></form>
+  </dialog>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

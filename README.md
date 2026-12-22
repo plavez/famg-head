@@ -31,6 +31,12 @@
 2. В репозитории: **Settings → Pages → Build and deployment → Source: Deploy from a branch**, ветка `main`, папка `/ (root)`.
 3. Через минуту игра доступна по адресу `https://<ваш-логин>.github.io/famg-head/`.
 
+## Ratlos (немецкая игра)
+
+Вторая игра на том же коде — для немецкой молодёжи 18–20 лет: `https://<ваш-логин>.github.io/famg-head/de/`.
+Свой значок, свои 16 тем на немецком (`data/de/words/`), тексты в `js/editions/de.js` и `de/index.html`.
+Свои темы и память слов хранятся отдельно от FamG Head.
+
 ## Для разработки
 
 ```bash

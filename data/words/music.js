@@ -22,7 +22,7 @@ export default `
 Булат Окуджава
 Виктор Цой
 Юрий Шатунов
-Михаил Круг
+Эдуард Хиль
 Полина Гагарина
 Леонид Агутин
 Анжелика Варум
@@ -57,7 +57,7 @@ export default `
 Иванушки International
 Блестящие
 ВИА Гра
-Тату
+Земляне
 Ласковый май
 Песняры
 Дискотека Авария
@@ -107,7 +107,7 @@ export default `
 Третье сентября
 Тополиный пух
 Птица счастья
-Владимирский централ
+Лесной олень
 Битлз
 Роллинг Стоунз
 Queen
@@ -115,7 +115,7 @@ ABBA
 Boney M
 Modern Talking
 Scorpions
-Rammstein
+Nena
 Depeche Mode
 Pink Floyd
 Metallica
@@ -129,7 +129,7 @@ Ace of Base
 Spice Girls
 Backstreet Boys
 A-ha
-Эминем
+Мэрайя Кэри
 Мадонна
 Майкл Джексон
 Элвис Пресли
@@ -182,7 +182,7 @@ Last Christmas
 My Heart Will Go On
 Wind of Change
 Still Loving You
-Du hast
+99 Luftballons
 Brother Louie
 Cheri Cheri Lady
 Rasputin

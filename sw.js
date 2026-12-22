@@ -1,6 +1,6 @@
 // Офлайн: при установке кэшируем все файлы игры.
 // Сначала сеть (свежая версия) — без сети отдаём из кэша.
-const CACHE = 'famg-v4';
+const CACHE = 'famg-v5';
 const FILES = [
   './',
   './index.html',
@@ -43,7 +43,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('famg-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

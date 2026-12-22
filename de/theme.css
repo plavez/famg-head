@@ -1,0 +1,11 @@
+/* Ratlos: eigene Farben (Petrol mit Pink). */
+:root {
+  --bg: #062a30;
+  --bg2: #0b4650;
+  --card: #0f5a66;
+  --accent: #ff4f9a;
+  --muted: #b9e3e6;
+}
+.card.custom { background: #136b78; }
+.seg button.on, .btn.primary { color: #062a30; }
+.flash.end { color: #062a30; }

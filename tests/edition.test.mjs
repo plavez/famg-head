@@ -38,3 +38,30 @@ test('Russian edition: old count labels and complete texts', () => {
   assert.ok(ru.topics.length === 16);
   for (const [k, v] of Object.entries(ru.t)) assert.ok(typeof v === 'string' && v.trim(), k);
 });
+
+import de from '../js/editions/de.js';
+import { readFileSync, readdirSync } from 'node:fs';
+
+const CYR = /[а-яё]/i;
+
+test('Ratlos edition: own storage, same text keys, German plural', () => {
+  assert.equal(de.storagePrefix, 'ratlos');
+  assert.deepEqual(Object.keys(de.t).sort(), Object.keys(ru.t).sort());
+  for (const [k, v] of Object.entries(de.t)) {
+    assert.ok(typeof v === 'string' && v.trim(), k);
+    assert.ok(!CYR.test(v), `${k}: ${v}`);
+    assert.ok(!/famg/i.test(v), `${k}: ${v}`);
+  }
+  assert.equal(de.countLabel(1), 'Begriff erraten');
+  assert.equal(de.countLabel(0), 'Begriffe erraten');
+  assert.equal(de.countLabel(5), 'Begriffe erraten');
+});
+
+test('nothing Russian or FamG in the Ratlos folder', () => {
+  for (const f of readdirSync(new URL('../de/', import.meta.url))) {
+    if (!/\.(html|js|webmanifest|css|svg)$/.test(f)) continue;
+    const text = readFileSync(new URL(`../de/${f}`, import.meta.url), 'utf8');
+    assert.ok(!CYR.test(text), `${f} has Cyrillic`);
+    assert.ok(!/famg/i.test(text), `${f} mentions FamG`);
+  }
+});
