@@ -1,6 +1,6 @@
 // Офлайн: при установке кэшируем все файлы игры.
 // Сначала сеть (свежая версия) — без сети отдаём из кэша.
-const CACHE = 'famg-v2';
+const CACHE = 'famg-v3';
 const FILES = [
   './',
   './index.html',
@@ -12,6 +12,22 @@ const FILES = [
   './js/storage.js',
   './js/sound.js',
   './data/topics.js',
+  './data/words/animals.js',
+  './data/words/food.js',
+  './data/words/movies.js',
+  './data/words/jobs.js',
+  './data/words/act.js',
+  './data/words/sport.js',
+  './data/words/home.js',
+  './data/words/places.js',
+  './data/words/celebs.js',
+  './data/words/holidays.js',
+  './data/words/music.js',
+  './data/words/series.js',
+  './data/words/retro.js',
+  './data/words/characters.js',
+  './data/words/transport.js',
+  './data/words/phrases.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-180.png',
