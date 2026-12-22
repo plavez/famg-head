@@ -1,11 +1,13 @@
 // Офлайн: при установке кэшируем все файлы игры.
 // Сначала сеть (свежая версия) — без сети отдаём из кэша.
-const CACHE = 'famg-v3';
+const CACHE = 'famg-v4';
 const FILES = [
   './',
   './index.html',
   './css/style.css',
   './js/app.js',
+  './js/main.js',
+  './js/editions/ru.js',
   './js/deck.js',
   './js/tilt.js',
   './js/topics.js',

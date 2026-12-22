@@ -1,8 +1,7 @@
-import { BUILTIN_TOPICS } from '../data/topics.js';
 import { createDeck } from './deck.js';
 import { createTiltDetector, median } from './tilt.js';
 import { parseWords, encodeTopic, decodeTopic, extractCode, makeId } from './topics.js';
-import { loadCustom, saveCustom, loadUsed, saveUsed, loadSettings, saveSettings } from './storage.js';
+import { createStorage } from './storage.js';
 import { unlockAudio, playCorrect, playSkip, playTick, playEnd } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -10,8 +9,13 @@ const FLASH_MS = 550;
 const COUNTDOWN = 3;
 const CALIBRATE_MS = 700; // нейтраль у лба меряем в последние 0,7 с отсчёта
 
-let settings = loadSettings();
-let custom = loadCustom();
+// Издание: всё, чем отличаются игры (тексты, темы, ключи хранилища).
+let E = null;
+let store = null;
+let settings = null;
+let custom = [];
+// Текст издания с подстановкой {name}, {n}.
+const T = (key, vars = {}) => E.t[key].replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
 let editingId = null;
 let selected = null; // выбранная тема
 let round = null;
@@ -33,8 +37,8 @@ function toast(text) {
   toastTimer = setTimeout(() => (el.hidden = true), 2600);
 }
 
-const allTopics = () => [...BUILTIN_TOPICS, ...custom];
-const minutes = (sec) => `${sec / 60} мин`;
+const allTopics = () => [...E.topics, ...custom];
+const minutes = (sec) => T('minutes', { n: sec / 60 });
 
 // ---------- Темы ----------
 
@@ -48,14 +52,14 @@ function renderTopics() {
     card.innerHTML = '<span class="em"></span><span class="nm"></span><span class="ct"></span>';
     card.querySelector('.em').textContent = t.emoji || '✏️';
     card.querySelector('.nm').textContent = t.name;
-    card.querySelector('.ct').textContent = `${t.words.length} слов`;
+    card.querySelector('.ct').textContent = T('wordCount', { n: t.words.length });
     card.addEventListener('click', () => openReady(t));
     if (t.custom) {
       const edit = document.createElement('span');
       edit.className = 'edit';
       edit.textContent = '✎';
       edit.setAttribute('role', 'button');
-      edit.setAttribute('aria-label', 'Изменить тему');
+      edit.setAttribute('aria-label', T('editTopic'));
       edit.addEventListener('click', (e) => {
         e.stopPropagation();
         openEditor(t);
@@ -67,7 +71,8 @@ function renderTopics() {
   const add = document.createElement('button');
   add.type = 'button';
   add.className = 'card add';
-  add.innerHTML = '<span class="em">＋</span><span class="nm">Своя тема</span>';
+  add.innerHTML = '<span class="em">＋</span><span class="nm"></span>';
+  add.querySelector('.nm').textContent = T('newTopic');
   add.addEventListener('click', () => openEditor(null));
   grid.append(add);
 
@@ -81,7 +86,7 @@ function renderTopics() {
 
 function openEditor(topic) {
   editingId = topic ? topic.id : null;
-  $('editor-title').textContent = topic ? 'Изменить тему' : 'Своя тема';
+  $('editor-title').textContent = topic ? T('editTopic') : T('newTopic');
   $('ed-name').value = topic ? topic.name : '';
   $('ed-words').value = topic ? topic.words.join('\n') : '';
   $('ed-delete').hidden = !topic;
@@ -99,43 +104,43 @@ function editorTopic() {
 
 function saveEditor() {
   const { name, words } = editorTopic();
-  if (!name) return toast('Введите название темы');
-  if (words.length === 0) return toast('Добавьте хотя бы одно слово');
+  if (!name) return toast(T('needName'));
+  if (words.length === 0) return toast(T('needWord'));
   if (editingId) {
     custom = custom.map((t) => (t.id === editingId ? { ...t, name, words } : t));
   } else {
     custom.push({ id: makeId(), name, emoji: '✏️', words, custom: true });
   }
-  saveCustom(custom);
+  store.saveCustom(custom);
   renderTopics();
   show('topics');
-  toast(`Тема «${name}» сохранена`);
+  toast(T('saved', { name }));
 }
 
 function deleteEditor() {
   const t = custom.find((x) => x.id === editingId);
-  if (!t || !confirm(`Удалить тему «${t.name}»?`)) return;
+  if (!t || !confirm(T('confirmDelete', { name: t.name }))) return;
   custom = custom.filter((x) => x.id !== editingId);
-  saveCustom(custom);
-  saveUsed(editingId, []);
+  store.saveCustom(custom);
+  store.saveUsed(editingId, []);
   renderTopics();
   show('topics');
 }
 
 async function shareEditor() {
   const topic = editorTopic();
-  if (!topic.name || topic.words.length === 0) return toast('Сначала введите название и слова');
+  if (!topic.name || topic.words.length === 0) return toast(T('needNameWords'));
   const url = `${location.origin}${location.pathname}#t=${encodeTopic(topic)}`;
   try {
     if (navigator.share) {
-      await navigator.share({ title: `FamG Head: ${topic.name}`, text: `Тема для FamG Head: «${topic.name}»`, url });
+      await navigator.share({ title: T('shareTitle', { name: topic.name }), text: T('shareText', { name: topic.name }), url });
       return;
     }
     await navigator.clipboard.writeText(url);
-    toast('Ссылка скопирована');
+    toast(T('copied'));
   } catch (e) {
     if (e && e.name === 'AbortError') return;
-    prompt('Скопируйте ссылку:', url);
+    prompt(T('copyPrompt'), url);
   }
 }
 
@@ -145,27 +150,27 @@ function importFromHash() {
   history.replaceState(null, '', location.pathname + location.search);
   addSharedTopic(m[1]);
   if (navigator.standalone === false && /iP(hone|ad|od)/.test(navigator.userAgent)) {
-    toast('Если игра установлена на экран «Домой» — вставьте ссылку там: «Тема по ссылке»');
+    toast(T('safariHint'));
   }
 }
 
 function importFromPrompt() {
-  const input = prompt('Вставьте ссылку на тему:');
+  const input = prompt(T('pastePrompt'));
   if (input == null) return;
   const code = extractCode(input);
-  if (!code) return toast('Не удалось открыть тему');
+  if (!code) return toast(T('badLink'));
   addSharedTopic(code);
 }
 
 function addSharedTopic(code) {
   const topic = decodeTopic(code);
-  if (!topic) return toast('Не удалось открыть тему');
-  if (!confirm(`Добавить тему «${topic.name}» (${topic.words.length} слов)?`)) return;
+  if (!topic) return toast(T('badLink'));
+  if (!confirm(T('confirmAdd', { name: topic.name, n: topic.words.length }))) return;
   custom.push({ id: makeId(), name: topic.name, emoji: '✏️', words: topic.words, custom: true });
-  saveCustom(custom);
+  store.saveCustom(custom);
   renderTopics();
   show('topics');
-  toast(`Тема «${topic.name}» добавлена`);
+  toast(T('added', { name: topic.name }));
 }
 
 // ---------- Подготовка ----------
@@ -222,7 +227,7 @@ function startRound() {
   lockScreen();
 
   const topic = selected;
-  const deck = createDeck(topic.words, loadUsed(topic.id));
+  const deck = createDeck(topic.words, store.loadUsed(topic.id));
   round = {
     topic,
     deck,
@@ -289,7 +294,7 @@ function beginWords() {
 
 function nextWord() {
   round.current = round.deck.next();
-  saveUsed(round.topic.id, round.deck.used());
+  store.saveUsed(round.topic.id, round.deck.used());
   round.phase = 'word';
   setWord(round.current);
   $('score').textContent = `✅ ${round.results.filter((r) => r.ok).length}`;
@@ -335,7 +340,7 @@ function answer(ok) {
   round.results.push({ word: round.current, ok });
   round.phase = 'flash';
   ok ? playCorrect() : playSkip();
-  flash(ok ? 'correct' : 'skip', ok ? 'Угадал!' : 'Пропуск');
+  flash(ok ? 'correct' : 'skip', ok ? T('correct') : T('skip'));
   round.timers.push(
     setTimeout(() => {
       if (!round) return;
@@ -368,7 +373,7 @@ function finishRound() {
   round.phase = 'over';
   stopRound();
   playEnd();
-  flash('end', 'Время!');
+  flash('end', T('timeUp'));
   const done = round;
   round = null;
   setTimeout(() => showResult(done), 1100);
@@ -376,7 +381,7 @@ function finishRound() {
 
 function quitRound() {
   if (!round) return;
-  if (!confirm('Закончить раунд?')) return;
+  if (!confirm(T('confirmQuit'))) return;
   if (round.phase === 'countdown') {
     stopRound();
     round = null;
@@ -389,7 +394,7 @@ function quitRound() {
 function showResult(r) {
   const ok = r.results.filter((x) => x.ok).length;
   $('res-num').textContent = ok;
-  $('res-label').textContent = `${plural(ok, 'слово угадано', 'слова угадано', 'слов угадано')} · ${r.topic.name}`;
+  $('res-label').textContent = `${E.countLabel(ok)} · ${r.topic.name}`;
   const list = $('res-list');
   list.replaceChildren();
   for (const x of r.results) {
@@ -401,59 +406,59 @@ function showResult(r) {
   show('result');
 }
 
-function plural(n, one, few, many) {
-  const m10 = n % 10;
-  const m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return one;
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
-  return many;
-}
 
-// ---------- События ----------
+// ---------- Запуск ----------
 
-document.addEventListener('click', (e) => {
-  const go = e.target.closest('[data-go]');
-  if (go) {
-    if (go.dataset.go === 'topics') renderTopics();
-    show(go.dataset.go);
+export function startGame(edition) {
+  E = edition;
+  store = createStorage(edition.storagePrefix);
+  settings = store.loadSettings();
+  custom = store.loadCustom();
+
+  document.addEventListener('click', (e) => {
+    const go = e.target.closest('[data-go]');
+    if (go) {
+      if (go.dataset.go === 'topics') renderTopics();
+      show(go.dataset.go);
+    }
+    const d = e.target.closest('[data-duration]');
+    if (d) {
+      settings = { ...settings, duration: Number(d.dataset.duration) };
+      store.saveSettings(settings);
+      renderTopics();
+    }
+  });
+
+  $('flip').addEventListener('change', (e) => {
+    settings = { ...settings, flip: e.target.checked };
+    store.saveSettings(settings);
+  });
+  $('how-btn').addEventListener('click', () => {
+    const dlg = $('how');
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+    else dlg.setAttribute('open', '');
+  });
+  $('ed-words').addEventListener('input', updateCount);
+  $('ed-save').addEventListener('click', saveEditor);
+  $('ed-delete').addEventListener('click', deleteEditor);
+  $('ed-share').addEventListener('click', shareEditor);
+  $('start-btn').addEventListener('click', startRound);
+  $('again-btn').addEventListener('click', () => openReady(selected));
+  $('quit-btn').addEventListener('click', quitRound);
+  $('rotate-quit').addEventListener('click', quitRound);
+  $('import-btn').addEventListener('click', importFromPrompt);
+  document.querySelector('[data-screen="play"]').addEventListener('pointerdown', onPlayTap);
+  window.addEventListener('resize', () => round && fitWord());
+  window.addEventListener('hashchange', importFromHash);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && round) lockScreen();
+  });
+
+  renderTopics();
+  show('topics');
+  importFromHash();
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
-  const d = e.target.closest('[data-duration]');
-  if (d) {
-    settings = { ...settings, duration: Number(d.dataset.duration) };
-    saveSettings(settings);
-    renderTopics();
-  }
-});
-
-$('flip').addEventListener('change', (e) => {
-  settings = { ...settings, flip: e.target.checked };
-  saveSettings(settings);
-});
-$('how-btn').addEventListener('click', () => {
-  const dlg = $('how');
-  if (typeof dlg.showModal === 'function') dlg.showModal();
-  else dlg.setAttribute('open', '');
-});
-$('ed-words').addEventListener('input', updateCount);
-$('ed-save').addEventListener('click', saveEditor);
-$('ed-delete').addEventListener('click', deleteEditor);
-$('ed-share').addEventListener('click', shareEditor);
-$('start-btn').addEventListener('click', startRound);
-$('again-btn').addEventListener('click', () => openReady(selected));
-$('quit-btn').addEventListener('click', quitRound);
-$('rotate-quit').addEventListener('click', quitRound);
-$('import-btn').addEventListener('click', importFromPrompt);
-document.querySelector('[data-screen="play"]').addEventListener('pointerdown', onPlayTap);
-window.addEventListener('resize', () => round && fitWord());
-window.addEventListener('hashchange', importFromHash);
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && round) lockScreen();
-});
-
-renderTopics();
-show('topics');
-importFromHash();
-
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
