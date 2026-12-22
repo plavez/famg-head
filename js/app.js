@@ -4,8 +4,10 @@ import { parseWords, encodeTopic, decodeTopic, extractCode, makeId } from './top
 import { createStorage } from './storage.js';
 import { unlockAudio, playCorrect, playSkip, playTick, playEnd } from './sound.js';
 import { createHaptics } from './haptics.js';
+import { createMotionPermission } from './motion-permission.js';
 
 const haptics = createHaptics();
+const askMotion = createMotionPermission();
 
 const $ = (id) => document.getElementById(id);
 const FLASH_MS = 550;
@@ -222,10 +224,7 @@ function setWord(text, isCount = false) {
 
 function startRound() {
   // Разрешение на датчик — строго внутри нажатия, до любых await.
-  let permission = Promise.resolve('granted');
-  if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-    permission = DeviceMotionEvent.requestPermission().catch(() => 'denied');
-  }
+  const permission = askMotion();
   unlockAudio();
   lockScreen();
 

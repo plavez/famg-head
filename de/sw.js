@@ -1,6 +1,6 @@
 // Ratlos offline: alle Dateien beim Installieren cachen.
 // Erst Netz (frische Version), höchstens 2,5 s — sonst aus dem Cache.
-const CACHE = 'ratlos-v2';
+const CACHE = 'ratlos-v3';
 const WORDS = ['tiere', 'essen', 'filme', 'berufe', 'pantomime', 'sport', 'orte', 'promis',
   'social', 'memes', 'gaming', 'musik', 'jugendsprache', 'party', 'schule', 'sprueche'];
 const FILES = [
@@ -20,6 +20,7 @@ const FILES = [
   '../js/storage.js',
   '../js/sound.js',
   '../js/haptics.js',
+  '../js/motion-permission.js',
   '../js/editions/de.js',
   '../data/de/topics.js',
   ...WORDS.map((w) => `../data/de/words/${w}.js`),
